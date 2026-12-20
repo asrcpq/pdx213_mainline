@@ -19,7 +19,6 @@ MINIROOTFS_SHA256 = "3f1bd6811370264cc363bb991ff15ac67621b239ea6e25ff2eb22af3d06
 
 DIR, CHAR_DEVICE, FILE = 0o040755, 0o020600, 0o100755
 
-
 def cpio_newc(entries):
 	out = b""
 	for ino, (name, mode, data, major, minor) in enumerate(entries, 1):
@@ -29,7 +28,6 @@ def cpio_newc(entries):
 		out += head + b"\0" * (-len(head) % 4) + data + b"\0" * (-len(data) % 4)
 	trailer = b"070701" + "".join("%08x" % value for value in (0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 11, 0)).encode() + b"TRAILER!!!\0"
 	return out + trailer + b"\0" * (-len(trailer) % 4)
-
 
 BUILD.mkdir(exist_ok=True)
 
