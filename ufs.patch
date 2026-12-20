@@ -1,0 +1,22 @@
+diff --git a/arch/arm64/boot/dts/qcom/sm6350-sony-xperia-lena-pdx213.dts b/arch/arm64/boot/dts/qcom/sm6350-sony-xperia-lena-pdx213.dts
+index 46be4abbd7ed01..e92ec4ae9bfe59 100644
+--- a/arch/arm64/boot/dts/qcom/sm6350-sony-xperia-lena-pdx213.dts
++++ b/arch/arm64/boot/dts/qcom/sm6350-sony-xperia-lena-pdx213.dts
+@@ -856,6 +856,17 @@
+ 	};
+ };
+ 
++&ufs_mem_hc {
++	status = "okay";
++};
++
++&ufs_mem_phy {
++	vdda-phy-supply = <&pm6350_l18>;
++	vdda-pll-supply = <&pm6350_l22>;
++
++	status = "okay";
++};
++
+ &usb_1 {
+ 	status = "okay";
+ };
