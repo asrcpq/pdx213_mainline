@@ -120,6 +120,11 @@ for path, sha256 in APKS.items():
 			# Names starting with a dot are the apk's own metadata.
 			if not member.name.startswith("."):
 				files[member.name] = (member, apk.extractfile(member).read() if member.isreg() else None)
+# busybox udhcpc needs this script to configure the interface; the initramfs takes only busybox and the loader from the minirootfs build_initramfs.py has checked.
+with tarfile.open(BUILD / "minirootfs.tar.gz") as minirootfs:
+	member = tarfile.TarInfo("usr/share/udhcpc/default.script")
+	member.mode = 0o755
+	files[member.name] = (member, minirootfs.extractfile("./usr/share/udhcpc/default.script").read())
 for path, sha256 in FIRMWARE.items():
 	member = tarfile.TarInfo("lib/firmware/" + path)
 	member.mode = 0o644
