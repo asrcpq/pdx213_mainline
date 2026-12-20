@@ -1,5 +1,5 @@
 diff --git a/arch/arm64/boot/dts/qcom/sm6350-sony-xperia-lena-pdx213.dts b/arch/arm64/boot/dts/qcom/sm6350-sony-xperia-lena-pdx213.dts
-index 46be4abbd7ed01..e92ec4ae9bfe59 100644
+index 46be4abbd..e92ec4ae9 100644
 --- a/arch/arm64/boot/dts/qcom/sm6350-sony-xperia-lena-pdx213.dts
 +++ b/arch/arm64/boot/dts/qcom/sm6350-sony-xperia-lena-pdx213.dts
 @@ -856,6 +856,17 @@
@@ -20,3 +20,76 @@ index 46be4abbd7ed01..e92ec4ae9bfe59 100644
  &usb_1 {
  	status = "okay";
  };
+diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
+index c3f08957d..bff581726 100644
+--- a/drivers/ufs/core/ufshcd.c
++++ b/drivers/ufs/core/ufshcd.c
+@@ -302,7 +302,8 @@ static const struct ufs_dev_quirk ufs_fixups[] = {
+ 		   UFS_DEVICE_QUIRK_RECOVERY_FROM_DL_NAC_ERRORS },
+ 	{ .wmanufacturerid = UFS_VENDOR_SKHYNIX,
+ 	  .model = UFS_ANY_MODEL,
+-	  .quirk = UFS_DEVICE_QUIRK_HOST_PA_SAVECONFIGTIME },
++	  .quirk = UFS_DEVICE_QUIRK_HOST_PA_SAVECONFIGTIME |
++		   UFS_DEVICE_QUIRK_TX_HS_SYNC_LENGTH },
+ 	{ .wmanufacturerid = UFS_VENDOR_SKHYNIX,
+ 	  .model = "hB8aL1" /*H28U62301AMR*/,
+ 	  .quirk = UFS_DEVICE_QUIRK_HOST_VS_DEBUGSAVECONFIGTIME },
+@@ -8948,6 +8949,32 @@ static void ufshcd_quirk_override_pa_h8time(struct ufs_hba *hba)
+ 		dev_err(hba->dev, "Failed updating PA_HIBERN8TIME: %d\n", ret);
+ }
+ 
++/**
++ * ufshcd_quirk_tx_hs_sync_length - Extend the TX high-speed sync length.
++ * @hba: per-adapter instance
++ *
++ * Some UFS devices (e.g. SK Hynix parts in Sony Xperia phones) fail the
++ * power mode change to high-speed mode unless the TX sync length is
++ * extended in all gears.
++ */
++static void ufshcd_quirk_tx_hs_sync_length(struct ufs_hba *hba)
++{
++	const u32 sync_length = 0x48;
++	int ret;
++
++	ret = ufshcd_dme_set(hba, UIC_ARG_MIB(PA_TXHSG1SYNCLENGTH),
++			     sync_length);
++	if (!ret)
++		ret = ufshcd_dme_set(hba, UIC_ARG_MIB(PA_TXHSG2SYNCLENGTH),
++				     sync_length);
++	if (!ret)
++		ret = ufshcd_dme_set(hba, UIC_ARG_MIB(PA_TXHSG3SYNCLENGTH),
++				     sync_length);
++	if (ret)
++		dev_err(hba->dev, "Failed setting TX HS sync length: %d\n",
++			ret);
++}
++
+ static void ufshcd_tune_unipro_params(struct ufs_hba *hba)
+ {
+ 	ufshcd_vops_apply_dev_quirks(hba);
+@@ -8962,6 +8989,9 @@ static void ufshcd_tune_unipro_params(struct ufs_hba *hba)
+ 	if (hba->dev_quirks & UFS_DEVICE_QUIRK_PA_HIBER8TIME)
+ 		ufshcd_quirk_override_pa_h8time(hba);
+ 
++	if (hba->dev_quirks & UFS_DEVICE_QUIRK_TX_HS_SYNC_LENGTH)
++		ufshcd_quirk_tx_hs_sync_length(hba);
++
+ 	ufshcd_apply_valid_tx_eq_settings(hba);
+ }
+ 
+diff --git a/include/ufs/ufs_quirks.h b/include/ufs/ufs_quirks.h
+index e9c59ec1c..59509c188 100644
+--- a/include/ufs/ufs_quirks.h
++++ b/include/ufs/ufs_quirks.h
+@@ -109,4 +109,11 @@ struct ufs_dev_quirk {
+ /* Some UFS 4 devices do not support the qTimestamp attribute */
+ #define UFS_DEVICE_QUIRK_NO_TIMESTAMP_SUPPORT	(1 << 13)
+ 
++/*
++ * Some UFS devices require the TX high-speed sync length to be
++ * extended before the link is switched to high-speed mode, otherwise
++ * the power mode change fails.
++ */
++#define UFS_DEVICE_QUIRK_TX_HS_SYNC_LENGTH	(1 << 14)
++
+ #endif /* UFS_QUIRKS_H_ */
