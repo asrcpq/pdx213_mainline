@@ -5,6 +5,7 @@ import os
 import secrets
 import shlex
 import socket
+import sys
 import time
 
 # The phone's link-local address follows from the MAC 02:21:3b:00:00:02 that initramfs/gadget sets.
@@ -68,3 +69,8 @@ def put(path, data, mode=0o644):
 
 def get(path):
 	return request(f"cat {shlex.quote(path)}")
+
+if __name__ == "__main__":
+	status, output = request(" ".join(sys.argv[1:]))
+	sys.stdout.buffer.write(output)
+	sys.exit(status)
