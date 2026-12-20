@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build build/initramfs.cpio.gz from initramfs/ and pdx1d.c.
+"""Build build/initramfs.cpio.gz from initramfs/.
 
 Run it in the toolchain image: pdx1d.c is compiled with its clang and the musl sysroot in /opt/sysroot.
 """
@@ -35,7 +35,7 @@ pdx1d = BUILD / "pdx1d"
 subprocess.run(
 	[
 		"clang", "--target=aarch64-linux-musl", "--sysroot=/opt/sysroot", "-fuse-ld=lld", "--rtlib=compiler-rt", "-static",
-		"-Os", "-s", "-Wall", "-Wextra", "-Werror", "-o", pdx1d, ROOT / "pdx1d.c",
+		"-Os", "-s", "-Wall", "-Wextra", "-Werror", "-o", pdx1d, ROOT / "initramfs/pdx1d.c",
 	],
 	check=True,
 )
