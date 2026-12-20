@@ -22,4 +22,4 @@ for cmd in (
 	["reboot"],
 ):
 	print("+ fastboot", *cmd, flush=True)
-	subprocess.run(["doas", "fastboot", *cmd], check=True)
+	subprocess.run(["fastboot", *cmd], check=True)
