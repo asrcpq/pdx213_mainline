@@ -1,0 +1,31 @@
+diff --git a/drivers/power/reset/qcom-pon.c b/drivers/power/reset/qcom-pon.c
+index 7e10898..114f341 100644
+--- a/drivers/power/reset/qcom-pon.c
++++ b/drivers/power/reset/qcom-pon.c
+@@ -44,6 +44,16 @@ static int qcom_pon_reboot_mode_write(struct reboot_mode_driver *reboot,
+ 	return ret;
+ }
+ 
++static bool qcom_pon_has_reboot_modes(struct device_node *np)
++{
++	struct property *prop;
++
++	for_each_property_of_node(np, prop)
++		if (!strncmp(prop->name, "mode-", 5))
++			return true;
++	return false;
++}
++
+ static int qcom_pon_probe(struct platform_device *pdev)
+ {
+ 	struct qcom_pon *pon;
+@@ -69,7 +79,8 @@ static int qcom_pon_probe(struct platform_device *pdev)
+ 
+ 	reason_shift = (long)of_device_get_match_data(&pdev->dev);
+ 
+-	if (reason_shift != NO_REASON_SHIFT) {
++	/* Registering without modes would remove the sysfs device of another qcom-pon. */
++	if (reason_shift != NO_REASON_SHIFT && qcom_pon_has_reboot_modes(pdev->dev.of_node)) {
+ 		pon->reboot_mode.dev = &pdev->dev;
+ 		pon->reason_shift = reason_shift;
+ 		pon->reboot_mode.write = qcom_pon_reboot_mode_write;
