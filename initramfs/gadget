@@ -1,0 +1,31 @@
+#!/bin/sh
+# One NCM function, the USB Ethernet link that carries the bridge. Both MAC addresses are fixed, so the phone's IPv6
+# link-local address is always fe80::21:3bff:fe00:2; the host finds its end of the link by the product string.
+g=/sys/kernel/config/usb_gadget/g1
+f=$g/functions/ncm.usb0
+mkdir -p $g/strings/0x409 $g/configs/c.1 $f
+echo 0x1d6b > $g/idVendor
+echo 0x0104 > $g/idProduct
+echo pdx213 > $g/strings/0x409/product
+echo pdx213 > $g/strings/0x409/serialnumber
+echo 02:21:3b:00:00:01 > $f/host_addr
+echo 02:21:3b:00:00:02 > $f/dev_addr
+ln -s $f $g/configs/c.1/ncm.usb0
+i=0
+udc=
+while [ $i -lt 60 ]; do
+	udc=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+	[ -n "$udc" ] && break
+	sleep 1
+	i=$((i + 1))
+done
+[ -n "$udc" ] || { echo "gadget: no udc after 60s" >&2; exit 1; }
+echo "$udc" > $g/UDC
+# The interface exists once the gadget is bound; the kernel gives it the link-local address when it comes up.
+i=0
+while [ ! -d /sys/class/net/usb0 ] && [ $i -lt 30 ]; do
+	sleep 1
+	i=$((i + 1))
+done
+echo 0 > /proc/sys/net/ipv6/conf/usb0/addr_gen_mode
+ip link set usb0 up
