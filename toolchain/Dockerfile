@@ -60,19 +60,18 @@ ENV PATH=/opt/llvm/bin:$PATH
 # rsync is used by the kernel's headers_install.
 RUN apk add --no-cache rsync
 
+# The tarballs live in the same cache mount as the one of the llvm stage, so a rebuilt stage downloads nothing that is already there.
 # Builtins need only a few directories of the LLVM sources.
-RUN set -eu; \
-    mkdir /src /src/llvm; \
-    curl -fsSL -o /src/llvm.tar.xz "https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/llvm-project-${LLVM_VERSION}.src.tar.xz"; \
-    echo "${LLVM_SHA256}  /src/llvm.tar.xz" | sha256sum -c -; \
-    tar -xJf /src/llvm.tar.xz -C /src/llvm --strip-components=1 \
+# Installed into clang's resource directory, where it finds the builtins for this target by itself.
+RUN --mount=type=cache,id=pdx213-llvm-src,target=/src,sharing=locked \
+    set -eu; \
+    fetch() { echo "$3  $1" | sha256sum -c - >/dev/null 2>&1 || { curl -fsSL -o "$1" "$2"; echo "$3  $1" | sha256sum -c -; }; }; \
+    fetch /src/llvm-project-${LLVM_VERSION}.src.tar.xz "https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/llvm-project-${LLVM_VERSION}.src.tar.xz" "${LLVM_SHA256}"; \
+    mkdir /tmp/llvm; \
+    tar -xJf /src/llvm-project-${LLVM_VERSION}.src.tar.xz -C /tmp/llvm --strip-components=1 \
         "llvm-project-${LLVM_VERSION}.src/compiler-rt" "llvm-project-${LLVM_VERSION}.src/cmake" \
         "llvm-project-${LLVM_VERSION}.src/llvm/cmake" "llvm-project-${LLVM_VERSION}.src/third-party/siphash"; \
-    rm /src/llvm.tar.xz
-
-# Installed into clang's resource directory, where it finds the builtins for this target by itself.
-RUN set -eu; \
-    cmake -S /src/llvm/compiler-rt/lib/builtins -B /tmp/rt -G Ninja \
+    cmake -S /tmp/llvm/compiler-rt/lib/builtins -B /tmp/rt -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_ASM_COMPILER=clang \
         -DCMAKE_C_COMPILER_TARGET=aarch64-linux-musl -DCMAKE_CXX_COMPILER_TARGET=aarch64-linux-musl -DCMAKE_ASM_COMPILER_TARGET=aarch64-linux-musl \
@@ -82,26 +81,29 @@ RUN set -eu; \
         -DCOMPILER_RT_INSTALL_PATH="$(clang -print-resource-dir)"; \
     cmake --build /tmp/rt; \
     cmake --install /tmp/rt; \
-    rm -rf /tmp/rt
+    rm -rf /tmp/rt /tmp/llvm
 
 # musl links its own libc.so; the long double helpers come from the builtins.
-RUN set -eu; \
-    curl -fsSL -o /src/musl.tar.gz "https://musl.libc.org/releases/musl-${MUSL_VERSION}.tar.gz"; \
-    echo "${MUSL_SHA256}  /src/musl.tar.gz" | sha256sum -c -; \
-    tar -xzf /src/musl.tar.gz -C /src; \
-    cd "/src/musl-${MUSL_VERSION}"; \
+RUN --mount=type=cache,id=pdx213-llvm-src,target=/src,sharing=locked \
+    set -eu; \
+    fetch() { echo "$3  $1" | sha256sum -c - >/dev/null 2>&1 || { curl -fsSL -o "$1" "$2"; echo "$3  $1" | sha256sum -c -; }; }; \
+    fetch /src/musl-${MUSL_VERSION}.tar.gz "https://musl.libc.org/releases/musl-${MUSL_VERSION}.tar.gz" "${MUSL_SHA256}"; \
+    mkdir /tmp/musl; \
+    tar -xzf /src/musl-${MUSL_VERSION}.tar.gz -C /tmp/musl --strip-components=1; \
+    cd /tmp/musl; \
     CC="clang --target=aarch64-linux-musl -fuse-ld=lld" AR=llvm-ar RANLIB=llvm-ranlib ./configure --target=aarch64 --prefix=/usr --syslibdir=/lib; \
     make -j"$(nproc)" LIBCC="$(clang -print-resource-dir)/lib/aarch64-unknown-linux-musl/libclang_rt.builtins.a"; \
     make DESTDIR=/opt/sysroot install; \
-    rm -rf "/src/musl-${MUSL_VERSION}" /src/musl.tar.gz
+    rm -rf /tmp/musl
 
-RUN set -eu; \
-    curl -fsSL -o /src/linux.tar.xz "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${LINUX_VERSION}.tar.xz"; \
-    echo "${LINUX_SHA256}  /src/linux.tar.xz" | sha256sum -c -; \
-    mkdir /src/linux; \
-    tar -xJf /src/linux.tar.xz -C /src/linux --strip-components=1; \
-    make -C /src/linux ARCH=arm64 LLVM=1 headers_install INSTALL_HDR_PATH=/opt/sysroot/usr; \
-    rm -rf /src/linux /src/linux.tar.xz
+RUN --mount=type=cache,id=pdx213-llvm-src,target=/src,sharing=locked \
+    set -eu; \
+    fetch() { echo "$3  $1" | sha256sum -c - >/dev/null 2>&1 || { curl -fsSL -o "$1" "$2"; echo "$3  $1" | sha256sum -c -; }; }; \
+    fetch /src/linux-${LINUX_VERSION}.tar.xz "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${LINUX_VERSION}.tar.xz" "${LINUX_SHA256}"; \
+    mkdir /tmp/linux; \
+    tar -xJf /src/linux-${LINUX_VERSION}.tar.xz -C /tmp/linux --strip-components=1; \
+    make -C /tmp/linux ARCH=arm64 LLVM=1 headers_install INSTALL_HDR_PATH=/opt/sysroot/usr; \
+    rm -rf /tmp/linux
 
 # The final image: the toolchain plus the host dependencies of the kernel and userland builds.
 FROM alpine:3.25
