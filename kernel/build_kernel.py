@@ -5,9 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 KERNEL = ROOT / "build" / "kernel"
-PROFILE = ROOT / "pdx213.config"
+PROFILE = ROOT / "kernel/pdx213.config"
 
 ENV = dict(
 	os.environ,

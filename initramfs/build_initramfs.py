@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build build/initramfs.cpio.gz from initramfs/ and pdx1d.c.
+"""Build build/initramfs.cpio.gz from initramfs/.
 
 Run it in the toolchain image: pdx1d.c is compiled with its clang and the musl sysroot in /opt/sysroot.
 """
@@ -12,7 +12,7 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
 MINIROOTFS_URL = "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/alpine-minirootfs-3.23.8-aarch64.tar.gz"
 MINIROOTFS_SHA256 = "3f1bd6811370264cc363bb991ff15ac67621b239ea6e25ff2eb22af3d0641473"
@@ -35,7 +35,7 @@ pdx1d = BUILD / "pdx1d"
 subprocess.run(
 	[
 		"clang", "--target=aarch64-linux-musl", "--sysroot=/opt/sysroot", "-fuse-ld=lld", "--rtlib=compiler-rt", "-static",
-		"-Os", "-s", "-Wall", "-Wextra", "-Werror", "-o", pdx1d, ROOT / "pdx1d.c",
+		"-Os", "-s", "-Wall", "-Wextra", "-Werror", "-o", pdx1d, ROOT / "initramfs/pdx1d.c",
 	],
 	check=True,
 )
