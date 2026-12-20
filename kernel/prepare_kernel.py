@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download the pinned kernel source into build/kernel and apply ufs.patch."""
+"""Download the pinned kernel source into build/kernel and apply the patches in kernel/."""
 import subprocess
 import tarfile
 import urllib.request
@@ -28,4 +28,5 @@ with tarfile.open(tarball) as tar:
 		if member.name:
 			members.append(member)
 	tar.extractall(kernel, members, filter="data")
-subprocess.run(["git", "apply", "--directory", kernel.relative_to(ROOT), "kernel/ufs.patch"], cwd=ROOT, check=True)
+for patch in sorted((ROOT / "kernel").glob("*.patch")):
+	subprocess.run(["git", "apply", "--directory", kernel.relative_to(ROOT), patch.relative_to(ROOT)], cwd=ROOT, check=True)
