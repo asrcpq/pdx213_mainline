@@ -5,7 +5,7 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
 # Commit of branch sm6350-7.1.y in https://github.com/sm6350-mainline/linux
 COMMIT = "1a26210e52191273203726ffe94555306145d740"
@@ -28,4 +28,4 @@ with tarfile.open(tarball) as tar:
 		if member.name:
 			members.append(member)
 	tar.extractall(kernel, members, filter="data")
-subprocess.run(["git", "apply", "--directory", kernel.relative_to(ROOT), "ufs.patch"], cwd=ROOT, check=True)
+subprocess.run(["git", "apply", "--directory", kernel.relative_to(ROOT), "kernel/ufs.patch"], cwd=ROOT, check=True)
