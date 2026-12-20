@@ -14,8 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
-MINIROOTFS_URL = "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/alpine-minirootfs-3.23.8-aarch64.tar.gz"
-MINIROOTFS_SHA256 = "3f1bd6811370264cc363bb991ff15ac67621b239ea6e25ff2eb22af3d0641473"
+MINIROOTFS_URL = "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-minirootfs-3.25.1-aarch64.tar.gz"
+MINIROOTFS_SHA256 = "ec3045bc27d4fdb0a6f4405f7f8a71058477832225c03f853f062e949d442964"
 
 DIR, CHAR_DEVICE, FILE = 0o040755, 0o020600, 0o100755
 

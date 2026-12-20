@@ -3,7 +3,7 @@
 # Stage 1 of the toolchain bootstrap: clang and lld built from pinned LLVM sources with Alpine's own gcc.
 # Build: docker build -t pdx213-toolchain toolchain
 # The base image is not pinned by digest yet; pin it after the first run.
-FROM alpine:3.23 AS llvm
+FROM alpine:3.25 AS llvm
 
 # Host compiler and the tools the LLVM build itself needs.
 RUN apk add --no-cache build-base linux-headers cmake samurai python3 curl xz tar
@@ -104,7 +104,7 @@ RUN set -eu; \
     rm -rf /src/linux /src/linux.tar.xz
 
 # The final image: the toolchain plus the host dependencies of the kernel and userland builds.
-FROM alpine:3.23
+FROM alpine:3.25
 
 # coreutils provides readlink -m for the kernel's merge_config.sh; build-base stays as the host compiler until the toolchain can build its own host tools.
 RUN apk add --no-cache build-base linux-headers flex bison bc openssl-dev elfutils-dev perl python3 bash coreutils diffutils findutils git ca-certificates e2fsprogs e2fsprogs-extra
