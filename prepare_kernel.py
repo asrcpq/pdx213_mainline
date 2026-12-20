@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Download the pinned kernel source into build/kernel and apply ufs.patch."""
+import subprocess
+import tarfile
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+BUILD = ROOT / "build"
+# Commit of branch sm6350-7.1.y in https://github.com/sm6350-mainline/linux
+COMMIT = "1a26210e52191273203726ffe94555306145d740"
+URL = f"https://github.com/sm6350-mainline/linux/archive/{COMMIT}.tar.gz"
+
+BUILD.mkdir(exist_ok=True)
+tarball = BUILD / f"linux-{COMMIT}.tar.gz"
+if not tarball.exists():
+	part = tarball.with_suffix(".part")
+	urllib.request.urlretrieve(URL, part)
+	part.rename(tarball)
+
+kernel = BUILD / "kernel"
+kernel.mkdir()
+with tarfile.open(tarball) as tar:
+	members = []
+	for member in tar:
+		# GitHub puts everything in one top-level directory; drop it.
+		member.name = member.name.partition("/")[2]
+		if member.name:
+			members.append(member)
+	tar.extractall(kernel, members, filter="data")
+subprocess.run(["git", "apply", "--directory", kernel.relative_to(ROOT), "ufs.patch"], cwd=ROOT, check=True)
