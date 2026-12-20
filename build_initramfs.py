@@ -35,8 +35,10 @@ BUILD.mkdir(exist_ok=True)
 
 pdx1d = BUILD / "pdx1d"
 subprocess.run(
-	["clang", "--target=aarch64-linux-musl", "--sysroot=/opt/sysroot", "-fuse-ld=lld", "--rtlib=compiler-rt", "-static",
-	 "-Os", "-s", "-Wall", "-Wextra", "-Werror", "-o", pdx1d, ROOT / "pdx1d.c"],
+	[
+		"clang", "--target=aarch64-linux-musl", "--sysroot=/opt/sysroot", "-fuse-ld=lld", "--rtlib=compiler-rt", "-static",
+		"-Os", "-s", "-Wall", "-Wextra", "-Werror", "-o", pdx1d, ROOT / "pdx1d.c",
+	],
 	check=True,
 )
 
