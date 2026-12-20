@@ -1,4 +1,4 @@
-"""Client of the command server pdx1d on the phone, used as a module: pdxchan = include(__file__, "pdxchan.py").
+"""Client of the command server pdx1d on the phone, used as a module.
 Every function connects to the phone over the USB link and returns (exit status, output bytes) of the phone command."""
 import glob
 import os
