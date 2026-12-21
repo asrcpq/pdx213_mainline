@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build build/boot.img, the kernel with an initramfs that brings up the USB link for debugging. Needs Docker."""
+"""Build build/boot.img, the kernel with an initramfs that brings up the USB link for debugging, and build/tools.tar.gz, the tools to upload to the running phone. Needs Docker."""
 import os
 import subprocess
 from pathlib import Path
@@ -19,4 +19,5 @@ if not (ROOT / "build/kernel").exists():
 	in_image("kernel/prepare_kernel.py")
 in_image("kernel/build_kernel.py")
 in_image("initramfs/build_initramfs.py")
+in_image("tools/build_tools.py")
 in_image("boot/build_boot.py")
