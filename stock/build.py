@@ -2,10 +2,17 @@
 """Build build/stock/boot-root.img: a debuggable stock boot image, from build/stock/boot.img (made by
 stock/prepare_boot.py on the host).
 
-Replaces the ramdisk's init with preinit, which forks a root command server on 127.0.0.1:2213 before execing
-the real init (saved as /init.real), so stock boot continues normally.
+Minimal clone of Magisk's magiskinit mechanism. Replaces the ramdisk's init with preinit, which forks a
+watcher and lets the real init (saved as /init.real) run normally. The watcher waits for /system/bin/init to
+appear (i.e. for the real first-stage init to mount /system), bind-mounts it aside as /system/bin/init.real,
+and bind-mounts sysinit_hook (also added to the ramdisk) over /system/bin/init. Both bind mounts are made
+while /system is still a submount of the initramfs root, so they travel with it when switch_root moves
+/system to become the new root. The real init then execs /system/bin/init for its second stage as usual,
+which is now sysinit_hook: it forks a root command server on 127.0.0.1:2213 (now running after switch_root,
+in the real root filesystem) before execing /system/bin/init.real, so stock boot continues normally.
 
-Run in the toolchain image: preinit.c is compiled with its clang and the musl sysroot in /opt/sysroot.
+Run in the toolchain image: preinit.c and sysinit_hook.c are compiled with its clang and the musl sysroot in
+/opt/sysroot.
 
 Sony's fastboot has no "boot" subcommand, so this has to be flashed (the bootloader must be unlocked):
 	fastboot flash boot_a build/stock/boot-root.img
@@ -81,13 +88,16 @@ def write_cpio(entries):
 	out += trailer + bytes(-len(trailer) % 4)
 	return out
 
-def patch_ramdisk(ramdisk, preinit):
+def patch_ramdisk(ramdisk, preinit, sysinit_hook):
 	entries = parse_cpio(gzip.decompress(ramdisk))
 	by_name = {entry["name"]: entry for entry in entries}
 	if "init" not in by_name:
 		sys.exit("no \"init\" entry in the stock ramdisk")
 	by_name["init"]["name"] = "init.real"
-	entries.append(dict(ino=max(e["ino"] for e in entries) + 1, mode=0o100755, uid=0, gid=0, nlink=1, mtime=0, devmajor=0, devminor=0, rdevmajor=0, rdevminor=0, check=0, name="init", data=preinit))
+	ino = max(e["ino"] for e in entries)
+	for name, data in (("init", preinit), ("sysinit_hook", sysinit_hook)):
+		ino += 1
+		entries.append(dict(ino=ino, mode=0o100755, uid=0, gid=0, nlink=1, mtime=0, devmajor=0, devminor=0, rdevmajor=0, rdevminor=0, check=0, name=name, data=data))
 	return gzip.compress(write_cpio(entries), mtime=0)
 
 def build_boot(header, blobs):
@@ -105,15 +115,20 @@ def build_boot(header, blobs):
 		out = pad(out, page) + blob
 	return pad(out, page)
 
+def compile(src, out):
+	subprocess.run(
+		[
+			"clang", "--target=aarch64-linux-musl", "--sysroot=/opt/sysroot", "-fuse-ld=lld", "--rtlib=compiler-rt", "-static",
+			"-Os", "-s", "-Wall", "-Wextra", "-Werror", "-o", out, ROOT / src,
+		],
+		check=True,
+	)
+
 preinit_bin = BUILD / "preinit"
-subprocess.run(
-	[
-		"clang", "--target=aarch64-linux-musl", "--sysroot=/opt/sysroot", "-fuse-ld=lld", "--rtlib=compiler-rt", "-static",
-		"-Os", "-s", "-Wall", "-Wextra", "-Werror", "-o", preinit_bin, ROOT / "stock/preinit.c",
-	],
-	check=True,
-)
+sysinit_hook_bin = BUILD / "sysinit_hook"
+compile("stock/preinit.c", preinit_bin)
+compile("stock/sysinit_hook.c", sysinit_hook_bin)
 
 header, blobs = parse_boot((BUILD / "boot.img").read_bytes())
-blobs["ramdisk"] = patch_ramdisk(blobs["ramdisk"], preinit_bin.read_bytes())
+blobs["ramdisk"] = patch_ramdisk(blobs["ramdisk"], preinit_bin.read_bytes(), sysinit_hook_bin.read_bytes())
 (BUILD / "boot-root.img").write_bytes(build_boot(header, blobs))
