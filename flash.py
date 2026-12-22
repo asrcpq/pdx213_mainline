@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flash build/boot.img to boot_a and set the phone up to boot it. The phone must be in fastboot.
+"""Flash build/boot/boot.img to boot_a and set the phone up to boot it. The phone must be in fastboot.
 
 The bootloader only boots our image from slot a, with the stock dtbo_a erased and verification off in vbmeta_a.
 """
@@ -7,7 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-BUILD = Path(__file__).resolve().parent / "build"
+BUILD = Path(__file__).resolve().parent / "build/boot"
 
 # An AvbVBMetaImageHeader of libavb: 256 bytes, big-endian, version 1.0, no signature, no descriptors.
 # Flags 3 are HASHTREE_DISABLED | VERIFICATION_DISABLED.

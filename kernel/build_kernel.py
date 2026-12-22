@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build Image.gz and the pdx213 device tree in build/kernel with pdx213.config."""
+"""Build Image.gz and the pdx213 device tree in build/kernel/src with pdx213.config."""
 import os
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-KERNEL = ROOT / "build" / "kernel"
+KERNEL = ROOT / "build" / "kernel" / "src"
 PROFILE = ROOT / "kernel/pdx213.config"
 
 ENV = dict(
