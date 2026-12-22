@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Download the pinned kernel source into build/kernel and apply the patches in kernel/."""
+"""Download the pinned kernel source into build/kernel/src and apply the patches in kernel/."""
 import subprocess
 import tarfile
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BUILD = ROOT / "build"
+BUILD = ROOT / "build/kernel"
 # Commit of branch sm6350-7.1.y in https://github.com/sm6350-mainline/linux
 COMMIT = "1a26210e52191273203726ffe94555306145d740"
 URL = f"https://github.com/sm6350-mainline/linux/archive/{COMMIT}.tar.gz"
 
-BUILD.mkdir(exist_ok=True)
+BUILD.mkdir(parents=True, exist_ok=True)
 tarball = BUILD / f"linux-{COMMIT}.tar.gz"
 if not tarball.exists():
 	part = tarball.with_suffix(".part")
 	urllib.request.urlretrieve(URL, part)
 	part.rename(tarball)
 
-kernel = BUILD / "kernel"
+kernel = BUILD / "src"
 kernel.mkdir()
 with tarfile.open(tarball) as tar:
 	members = []

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build build/tools.tar.gz, the tools that are extracted into the running initramfs on the phone.
+"""Build build/tools/tools.tar.gz, the tools that are extracted into the running initramfs on the phone.
 
 Run by build.py in the toolchain image: our programs are compiled with its clang and the musl sysroot in /opt/sysroot.
 The Alpine packages are used as they are; their musl and busybox are already in the initramfs.
@@ -16,9 +16,9 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BUILD = ROOT / "build"
-SRC = BUILD / "tools-src"
-DOWNLOAD = BUILD / "tools-download"
+BUILD = ROOT / "build/tools"
+SRC = BUILD / "src"
+DOWNLOAD = BUILD / "download"
 ALPINE = "https://dl-cdn.alpinelinux.org/alpine/v3.25/"
 # Alpine drops superseded package files from its mirror, so a pin that no longer downloads has to be refreshed.
 APKS = {
@@ -121,7 +121,7 @@ for path, sha256 in APKS.items():
 			if not member.name.startswith("."):
 				files[member.name] = (member, apk.extractfile(member).read() if member.isreg() else None)
 # busybox udhcpc needs this script to configure the interface; the initramfs takes only busybox and the loader from the minirootfs build_initramfs.py has checked.
-with tarfile.open(BUILD / "minirootfs.tar.gz") as minirootfs:
+with tarfile.open(ROOT / "build/initramfs/minirootfs.tar.gz") as minirootfs:
 	member = tarfile.TarInfo("usr/share/udhcpc/default.script")
 	member.mode = 0o755
 	files[member.name] = (member, minirootfs.extractfile("./usr/share/udhcpc/default.script").read())
@@ -143,4 +143,5 @@ with tarfile.open(fileobj=raw, mode="w", format=tarfile.GNU_FORMAT) as tar:
 			member.size = len(data)
 			member.type = tarfile.REGTYPE
 		tar.addfile(member, io.BytesIO(data) if data is not None else None)
+BUILD.mkdir(parents=True, exist_ok=True)
 (BUILD / "tools.tar.gz").write_bytes(gzip.compress(raw.getvalue(), mtime=0))
