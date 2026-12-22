@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build build/boot/boot.img, the kernel with an initramfs that brings up the USB link for debugging, and build/tools/tools.tar.gz, the tools to upload to the running phone. Needs Docker."""
+"""Build build/boot/boot.img, the kernel with an initramfs that brings up the USB link for debugging, build/tools/tools.tar.gz, the tools to upload to the running phone, and, if stock/firmware/ holds a dump, build/stock/boot-root.img, a debuggable stock boot image. Needs Docker."""
 import os
 import subprocess
 from pathlib import Path
@@ -21,3 +21,5 @@ in_image("kernel/build_kernel.py")
 in_image("initramfs/build_initramfs.py")
 in_image("tools/build_tools.py")
 in_image("boot/build_boot.py")
+if (ROOT / "stock/firmware").exists():
+	in_image("stock/build.py")
