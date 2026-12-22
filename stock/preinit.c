@@ -54,7 +54,7 @@ static void serve(int fd)
 	if (pid == 0) {
 		dup2(fd, 1);
 		dup2(fd, 2);
-		execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
+		execl("/system/bin/sh", "sh", "-c", cmd, (char *)NULL);
 		_exit(127);
 	}
 	waitpid(pid, NULL, 0);
