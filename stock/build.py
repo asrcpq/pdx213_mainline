@@ -7,9 +7,12 @@ the real init (saved as /init.real), so stock boot continues normally.
 
 Run in the toolchain image: preinit.c is compiled with its clang and the musl sysroot in /opt/sysroot.
 
-fastboot boot build/stock/boot-root.img to get a temporary root shell on the stock kernel, without flashing
-anything:
+Sony's fastboot has no "boot" subcommand, so this has to be flashed (the bootloader must be unlocked):
+	fastboot flash boot_a build/stock/boot-root.img
+	fastboot reboot
+Then, from an unprivileged adb shell on the device, get a root shell:
 	echo id | adb shell nc 127.0.0.1 2213
+To go back to a stock boot, reflash the unpatched build/stock/boot.img the same way.
 """
 import gzip
 import hashlib
