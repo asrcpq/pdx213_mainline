@@ -11,7 +11,7 @@ Sony's fastboot has no "boot" subcommand, so this has to be flashed (the bootloa
 	fastboot flash boot_a build/stock/boot-root.img
 	fastboot reboot
 Then, from an unprivileged adb shell on the device, get a root shell:
-	echo id | adb shell nc 127.0.0.1 2213
+	echo id | adb shell nc -q 1 127.0.0.1 2213
 To go back to a stock boot, reflash the unpatched build/stock/boot.img the same way.
 """
 import gzip
