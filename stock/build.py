@@ -15,6 +15,7 @@ anything:
 import gzip
 import hashlib
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -54,9 +55,7 @@ def extract_boot():
 		sys.exit("boot.*.sin has no data chunks")
 	with open(BUILD / "boot.img", "wb") as out:
 		xf_unsparse.unsparse(out, parts)
-	for part in parts:
-		part.unlink()
-	work.rmdir()
+	shutil.rmtree(work)
 
 def pad(data, page):
 	return data + bytes(-len(data) % page)
