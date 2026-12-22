@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Extract every partition in stock/firmware/ into build/stock/raw/*.img."""
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -10,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build/stock"
 RAW = BUILD / "raw"
+EXTRACT = BUILD / "extract"
 
 def find_firmware_zip():
 	for zip_path in sorted((ROOT / "stock/firmware").rglob("*.zip")):
@@ -21,27 +23,24 @@ def find_firmware_zip():
 def part_name(sin_name):
 	return sin_name.rpartition("/")[2].split("_X-FLASH-ALL")[0]
 
-BUILD.mkdir(parents=True, exist_ok=True)
-RAW.mkdir(exist_ok=True)
-tmp = BUILD / "extract"
-tmp.mkdir(exist_ok=True)
+RAW.mkdir(parents=True, exist_ok=True)
+EXTRACT.mkdir(exist_ok=True)
 with zipfile.ZipFile(find_firmware_zip()) as zip_file:
-	sins = [name for name in zip_file.namelist() if name.endswith(".sin")]
-	zip_file.extractall(tmp, sins)
-for sin in sorted(tmp.glob("*.sin")):
-	name = part_name(sin.name)
-	work = tmp / f"x.{name}"
-	work.mkdir()
-	with tarfile.open(sin) as tar:
-		tar.extractall(work, filter="data")
+	sin_names = [name for name in zip_file.namelist() if name.endswith(".sin")]
+	for sin_name in sin_names:
+		name = part_name(sin_name)
+		work = EXTRACT / name
+		work.mkdir()
+		with zip_file.open(sin_name) as sin:
+			with tarfile.open(fileobj=sin) as tar:
+				tar.extractall(work, filter="data")
+for work in sorted(EXTRACT.iterdir()):
+	name = work.name
 	parts = sorted(p for p in work.iterdir() if re.fullmatch(r"\d{3}", p.suffix[1:]))
 	if parts:
 		subprocess.run([sys.executable, ROOT / "stock/xf-unsparse.py", RAW / f"{name}.img", *parts], check=True)
 	else:
 		print(f"{name}: no data chunks, skipped")
-	for p in work.iterdir():
-		p.unlink()
-	work.rmdir()
-	sin.unlink()
-tmp.rmdir()
+	shutil.rmtree(work)
+EXTRACT.rmdir()
 subprocess.run("sha256sum *.img > SHA256SUMS", shell=True, cwd=RAW, check=True)
