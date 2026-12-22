@@ -85,9 +85,12 @@ static void run_server(void)
 	}
 }
 
-int main(int, char **argv)
+int main(int argc, char **argv)
 {
-	pid_t pid = fork();
+	pid_t pid;
+
+	(void)argc;
+	pid = fork();
 
 	if (pid == 0)
 		run_server();
