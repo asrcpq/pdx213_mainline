@@ -3,7 +3,6 @@
 import re
 import shutil
 import subprocess
-import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -12,6 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build/stock"
 RAW = BUILD / "raw"
 EXTRACT = BUILD / "extract"
+
+xf_unsparse = include(__file__, "xf-unsparse.py")
 
 def find_firmware_zip():
 	for zip_path in sorted((ROOT / "stock/firmware").rglob("*.zip")):
@@ -38,7 +39,8 @@ for work in sorted(EXTRACT.iterdir()):
 	name = work.name
 	parts = sorted(p for p in work.iterdir() if re.fullmatch(r"\d{3}", p.suffix[1:]))
 	if parts:
-		subprocess.run([sys.executable, ROOT / "stock/xf-unsparse.py", RAW / f"{name}.img", *parts], check=True)
+		with open(RAW / f"{name}.img", "wb") as out:
+			xf_unsparse.unsparse(out, parts)
 	else:
 		print(f"{name}: no data chunks, skipped")
 	shutil.rmtree(work)
