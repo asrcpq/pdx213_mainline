@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Build build/stock/boot-root.img: a debuggable stock boot image, from a firmware dump placed in
-stock/firmware/ (gitignored, as obtained from XperiFirm).
+"""Build build/stock/boot-root.img: a debuggable stock boot image, from build/stock/boot.img (made by
+stock/prepare_boot.py on the host).
 
-Extracts the boot partition from stock/firmware/*.zip, then replaces its ramdisk's init with preinit, which
-forks a root command server on 127.0.0.1:2213 before execing the real init (saved as /init.real), so stock
-boot continues normally.
+Replaces the ramdisk's init with preinit, which forks a root command server on 127.0.0.1:2213 before execing
+the real init (saved as /init.real), so stock boot continues normally.
 
 Run in the toolchain image: preinit.c is compiled with its clang and the musl sysroot in /opt/sysroot.
 
@@ -14,48 +13,15 @@ anything:
 """
 import gzip
 import hashlib
-import re
-import shutil
 import struct
 import subprocess
 import sys
-import tarfile
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build/stock"
 HEADER_SIZE = 1660
 HEADER_FIELDS = ("kernel_size", "kernel_addr", "ramdisk_size", "ramdisk_addr", "second_size", "second_addr", "tags_addr", "page_size", "header_version", "os_version")
-
-xf_unsparse = include(__file__, "xf-unsparse.py")
-
-def part_name(sin_name):
-	return sin_name.rpartition("/")[2].split("_X-FLASH-ALL")[0]
-
-def find_boot_sin():
-	for zip_path in sorted((ROOT / "stock/firmware").rglob("*.zip")):
-		with zipfile.ZipFile(zip_path) as zip_file:
-			sin_name = next((name for name in zip_file.namelist() if name.endswith(".sin") and part_name(name) == "boot"), None)
-			if sin_name is not None:
-				return zip_path, sin_name
-	raise SystemExit("no boot.*.sin found in stock/firmware/")
-
-def extract_boot():
-	"""Extracts only the boot partition's .sin from the firmware zip into build/stock/boot.img."""
-	zip_path, sin_name = find_boot_sin()
-	work = BUILD / "extract"
-	work.mkdir(parents=True, exist_ok=True)
-	with zipfile.ZipFile(zip_path) as zip_file:
-		with zip_file.open(sin_name) as sin:
-			with tarfile.open(fileobj=sin) as tar:
-				tar.extractall(work, filter="data")
-	parts = sorted(p for p in work.iterdir() if re.fullmatch(r"\d{3}", p.suffix[1:]))
-	if not parts:
-		sys.exit("boot.*.sin has no data chunks")
-	with open(BUILD / "boot.img", "wb") as out:
-		xf_unsparse.unsparse(out, parts)
-	shutil.rmtree(work)
 
 def pad(data, page):
 	return data + bytes(-len(data) % page)
@@ -135,9 +101,6 @@ def build_boot(header, blobs):
 	for blob in (kernel, ramdisk, second, recovery_dtbo, dtb):
 		out = pad(out, page) + blob
 	return pad(out, page)
-
-BUILD.mkdir(parents=True, exist_ok=True)
-extract_boot()
 
 preinit_bin = BUILD / "preinit"
 subprocess.run(
