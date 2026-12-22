@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "initramfs"))
 import pdxchan
 
@@ -22,7 +22,7 @@ CONNECT_WAIT = 60
 POLL = 5
 SPEEDS = [1 << n for n in range(12, -1, -1)]
 
-wifi = include(__file__, "../../../tools/wifi.py")
+wifi = include(__file__, "../../tools/wifi.py")
 
 def phone(command):
 	status, output = pdxchan.exec_(["sh", "-c", command])
