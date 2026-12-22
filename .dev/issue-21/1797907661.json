@@ -1,0 +1,14 @@
+{
+	"limit_kbps": 4096,
+	"bytes": 453371608,
+	"breaks": 0,
+	"connect_wait": 10.243120670318604,
+	"start": 1797907661.0318573,
+	"start_uptime": 41308.81,
+	"end": 1797907773.498875,
+	"crash_line": "[41417.089752] qcom_q6v5_pas 4080000.remoteproc: fatal error received: dog_hb.c:367:Task starvation: uim_2, ping: 4, triage with owner(d.dump 0x1f261790)",
+	"crash_uptime": 41417.089752,
+	"crash_after": 108.27975200000219,
+	"round": 4,
+	"kernel": "7.1.2"
+}
