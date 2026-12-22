@@ -29,24 +29,23 @@ HEADER_FIELDS = ("kernel_size", "kernel_addr", "ramdisk_size", "ramdisk_addr", "
 
 xf_unsparse = include(__file__, "xf-unsparse.py")
 
-def find_firmware_zip():
-	for zip_path in sorted((ROOT / "stock/firmware").rglob("*.zip")):
-		with zipfile.ZipFile(zip_path) as zip_file:
-			if any(name.endswith(".sin") for name in zip_file.namelist()):
-				return zip_path
-	raise SystemExit("no firmware zip with .sin parts found in stock/firmware/")
-
 def part_name(sin_name):
 	return sin_name.rpartition("/")[2].split("_X-FLASH-ALL")[0]
 
+def find_boot_sin():
+	for zip_path in sorted((ROOT / "stock/firmware").rglob("*.zip")):
+		with zipfile.ZipFile(zip_path) as zip_file:
+			sin_name = next((name for name in zip_file.namelist() if name.endswith(".sin") and part_name(name) == "boot"), None)
+			if sin_name is not None:
+				return zip_path, sin_name
+	raise SystemExit("no boot.*.sin found in stock/firmware/")
+
 def extract_boot():
 	"""Extracts only the boot partition's .sin from the firmware zip into build/stock/boot.img."""
-	with zipfile.ZipFile(find_firmware_zip()) as zip_file:
-		sin_name = next((name for name in zip_file.namelist() if name.endswith(".sin") and part_name(name) == "boot"), None)
-		if sin_name is None:
-			sys.exit("no boot.*.sin found in the firmware zip")
-		work = BUILD / "extract"
-		work.mkdir(parents=True, exist_ok=True)
+	zip_path, sin_name = find_boot_sin()
+	work = BUILD / "extract"
+	work.mkdir(parents=True, exist_ok=True)
+	with zipfile.ZipFile(zip_path) as zip_file:
 		with zip_file.open(sin_name) as sin:
 			with tarfile.open(fileobj=sin) as tar:
 				tar.extractall(work, filter="data")
