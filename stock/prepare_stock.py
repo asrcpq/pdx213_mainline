@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build build/stock/xf-unsparse and extract every partition in stock/firmware/ into build/stock/raw/*.img."""
+"""Extract every partition in stock/firmware/ into build/stock/raw/*.img."""
 import re
 import subprocess
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -21,7 +22,6 @@ def part_name(sin_name):
 	return sin_name.rpartition("/")[2].split("_X-FLASH-ALL")[0]
 
 BUILD.mkdir(parents=True, exist_ok=True)
-subprocess.run(["cc", "-O2", "-o", BUILD / "xf-unsparse", ROOT / "stock/xf-unsparse.c"], check=True)
 RAW.mkdir(exist_ok=True)
 tmp = BUILD / "extract"
 tmp.mkdir(exist_ok=True)
@@ -36,7 +36,7 @@ for sin in sorted(tmp.glob("*.sin")):
 		tar.extractall(work, filter="data")
 	parts = sorted(p for p in work.iterdir() if re.fullmatch(r"\d{3}", p.suffix[1:]))
 	if parts:
-		subprocess.run([BUILD / "xf-unsparse", RAW / f"{name}.img", *parts], check=True)
+		subprocess.run([sys.executable, ROOT / "stock/xf-unsparse.py", RAW / f"{name}.img", *parts], check=True)
 	else:
 		print(f"{name}: no data chunks, skipped")
 	for p in work.iterdir():
