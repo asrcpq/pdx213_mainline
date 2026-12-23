@@ -83,8 +83,9 @@ static uint8_t *put32(uint8_t *p, uint32_t v)
 	return put(p, &v, 4);
 }
 
-// QRTR blocks a sender once 10 packets to a port are unacknowledged, so sends go through this thread and the
-// main loop keeps reading; otherwise neither side would release the other's flow control.
+// QRTR blocks a sender once 10 packets to a port are unacknowledged, and holds the socket lock while it waits, so
+// receiving on that socket waits too. Sends go through this thread and DATA is read by another one, so a blocked
+// control send never stops the reading that releases the remote's flow control.
 struct out {
 	struct sockaddr_qrtr addr;
 	int fd;
@@ -178,6 +179,8 @@ static void feature_mask(size_t sub, const uint8_t *body, size_t len)
 	put32(put32(reply, 4), mask & ours);
 	send_cntl(&peers[sub], CNTL_FEATURE_MASK, reply, sizeof(reply));
 	send_setup(&peers[sub]);
+	if (!(mask & FEATURE_DIAG_ID))
+		send_msg_masks(&peers[sub], ssid_ranges, sizeof(ssid_ranges) / sizeof(ssid_ranges[0]), MASK_ALL_ENABLED);
 }
 
 static void diag_id(size_t sub, const uint8_t *body, size_t len)
@@ -196,7 +199,7 @@ static void diag_id(size_t sub, const uint8_t *body, size_t len)
 	if ((const uint8_t *)name >= body + len)
 		return;
 	name_len = strnlen(name, body + len - (const uint8_t *)name);
-	if (name_len >= sizeof(diag_id_names[0]))
+	if ((const uint8_t *)name + name_len == body + len || name_len >= sizeof(diag_id_names[0]))
 		return;
 	if (version < 3) {
 		for (i = 2; i <= diag_id_count && strcmp(diag_id_names[i], name); i++)
@@ -230,6 +233,14 @@ static void cntl_recv(size_t sub, const uint8_t *buf, size_t len)
 	}
 }
 
+static void output(const void *buf, size_t len)
+{
+	if (fwrite(buf, 1, len, stdout) != len) {
+		perror("stdout");
+		exit(1);
+	}
+}
+
 static void data_recv(size_t sub, const uint8_t *buf, size_t len)
 {
 	struct timespec ts;
@@ -247,17 +258,20 @@ static void data_recv(size_t sub, const uint8_t *buf, size_t len)
 			return;
 		}
 		n = frame_len;
-		fwrite(&t, 8, 1, stdout);
-		fwrite(&base, 4, 1, stdout);
-		fwrite(&n, 4, 1, stdout);
-		fwrite(buf + off + 4, 1, frame_len, stdout);
+		output(&t, 8);
+		output(&base, 4);
+		output(&n, 4);
+		output(buf + off + 4, frame_len);
 	}
-	fflush(stdout);
+	if (fflush(stdout)) {
+		perror("stdout");
+		exit(1);
+	}
 }
 
 static void receive(size_t sub, int fd)
 {
-	static uint8_t buf[65536];
+	static _Thread_local uint8_t buf[65536];
 	struct sockaddr_qrtr sq;
 	struct qrtr_packet pkt;
 	socklen_t sl = sizeof(sq);
@@ -297,44 +311,89 @@ static void receive(size_t sub, int fd)
 	}
 }
 
+static void poll_loop(struct pollfd *fds, size_t n, size_t per_sub)
+{
+	size_t i;
+
+	for (;;) {
+		if (poll(fds, n, -1) < 0) {
+			perror("poll");
+			exit(1);
+		}
+		for (i = 0; i < n; i++)
+			if (fds[i].revents & (POLLIN | POLLERR))
+				receive(i / per_sub, fds[i].fd);
+	}
+}
+
+static void *data_reader(void *arg)
+{
+	struct pollfd fds[NSUB];
+	size_t i;
+
+	(void)arg;
+	for (i = 0; i < NSUB; i++)
+		fds[i] = (struct pollfd){ .fd = peers[i].data, .events = POLLIN };
+	poll_loop(fds, NSUB, 1);
+	return NULL;
+}
+
+static int open_socket(void)
+{
+	int fd = qrtr_open(0);
+
+	if (fd < 0) {
+		perror("qrtr_open");
+		exit(1);
+	}
+	return fd;
+}
+
+static void check(int ret, const char *what, size_t sub)
+{
+	if (ret < 0) {
+		fprintf(stderr, "[%s] %s failed\n", subsystems[sub].name, what);
+		exit(1);
+	}
+}
+
 int main(int argc, char **argv)
 {
-	struct pollfd fds[4 * NSUB];
+	struct pollfd fds[3 * NSUB];
 	pthread_t thread;
+	unsigned long level;
+	char *end;
 	size_t i;
 
 	signal(SIGPIPE, SIG_IGN);
-	if (argc > 1)
-		levels = (strtoul(argv[1], NULL, 0) & 0xff) * 0x01010101u;
-	for (i = 0; i < NSUB; i++) {
-		peers[i].cntl = qrtr_open(0);
-		peers[i].data = qrtr_open(0);
-		peers[i].cmd = qrtr_open(0);
-		peers[i].dci = qrtr_open(0);
-		if (peers[i].cntl < 0 || peers[i].data < 0 || peers[i].cmd < 0 || peers[i].dci < 0) {
-			perror("qrtr_open");
+	if (argc > 2) {
+		fprintf(stderr, "usage: diaglog [LEVELS]\n");
+		return 1;
+	}
+	if (argc == 2) {
+		level = strtoul(argv[1], &end, 0);
+		if (!*argv[1] || *end || level > 0xff) {
+			fprintf(stderr, "LEVELS must be a byte, e.g. 0x1f\n");
 			return 1;
 		}
-		qrtr_publish(peers[i].cntl, DIAG_SERVICE, subsystems[i].base + INSTANCE_CNTL, 0);
-		qrtr_publish(peers[i].data, DIAG_SERVICE, subsystems[i].base + INSTANCE_DATA, 0);
-		qrtr_publish(peers[i].dci, DIAG_SERVICE, subsystems[i].base + INSTANCE_DCI, 0);
-		qrtr_new_lookup(peers[i].cmd, DIAG_SERVICE, subsystems[i].base + INSTANCE_CMD, 0);
-		fds[4 * i] = (struct pollfd){ .fd = peers[i].cntl, .events = POLLIN };
-		fds[4 * i + 1] = (struct pollfd){ .fd = peers[i].data, .events = POLLIN };
-		fds[4 * i + 2] = (struct pollfd){ .fd = peers[i].cmd, .events = POLLIN };
-		fds[4 * i + 3] = (struct pollfd){ .fd = peers[i].dci, .events = POLLIN };
+		levels = level * 0x01010101u;
 	}
-	if (pthread_create(&thread, NULL, sender, NULL)) {
+	for (i = 0; i < NSUB; i++) {
+		peers[i].cntl = open_socket();
+		peers[i].data = open_socket();
+		peers[i].cmd = open_socket();
+		peers[i].dci = open_socket();
+		check(qrtr_publish(peers[i].cntl, DIAG_SERVICE, subsystems[i].base + INSTANCE_CNTL, 0), "publish cntl", i);
+		check(qrtr_publish(peers[i].data, DIAG_SERVICE, subsystems[i].base + INSTANCE_DATA, 0), "publish data", i);
+		check(qrtr_publish(peers[i].dci, DIAG_SERVICE, subsystems[i].base + INSTANCE_DCI, 0), "publish dci", i);
+		check(qrtr_new_lookup(peers[i].cmd, DIAG_SERVICE, subsystems[i].base + INSTANCE_CMD, 0), "lookup cmd", i);
+		fds[3 * i] = (struct pollfd){ .fd = peers[i].cntl, .events = POLLIN };
+		fds[3 * i + 1] = (struct pollfd){ .fd = peers[i].cmd, .events = POLLIN };
+		fds[3 * i + 2] = (struct pollfd){ .fd = peers[i].dci, .events = POLLIN };
+	}
+	if (pthread_create(&thread, NULL, sender, NULL) || pthread_create(&thread, NULL, data_reader, NULL)) {
 		perror("pthread_create");
 		return 1;
 	}
-	for (;;) {
-		if (poll(fds, 4 * NSUB, -1) < 0) {
-			perror("poll");
-			return 1;
-		}
-		for (i = 0; i < 4 * NSUB; i++)
-			if (fds[i].revents & POLLIN)
-				receive(i / 4, fds[i].fd);
-	}
+	poll_loop(fds, 3 * NSUB, 3);
 }
