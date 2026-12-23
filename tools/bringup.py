@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upload build/tools.tar.gz to the initramfs that is running on the phone and bring up the modem with it.
+"""Upload build/tools/tools.tar.gz to the initramfs that is running on the phone and bring up the modem with it.
 usage: bringup.py
 tools/ipa_fw has the IPA firmware, copied from /firmware of the vendor_a partition in the stock firmware 62.1.A.1.431 (XQ-BT44).
 Wi-Fi association is done by wifi.py afterwards."""
@@ -16,7 +16,7 @@ def check(result):
 	if status:
 		sys.exit(status)
 
-check(pdxchan.exec_(["tar", "-xzf", "-", "-C", "/"], (ROOT / "build/tools.tar.gz").read_bytes()))
+check(pdxchan.exec_(["tar", "-xzf", "-", "-C", "/"], (ROOT / "build/tools/tools.tar.gz").read_bytes()))
 check(pdxchan.exec_(["mkdir", "-p", "/tmp/ipa"]))
 for name in ["mdt", "b00", "b01", "b02", "b03", "b04"]:
 	check(pdxchan.put(f"/tmp/ipa/lagoon_ipa_fws.{name}", (ROOT / f"tools/ipa_fw/lagoon_ipa_fws.{name}").read_bytes(), 0o644))
