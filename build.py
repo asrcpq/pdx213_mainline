@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build build/boot/boot.img, the kernel with an initramfs that brings up the USB link for debugging, and build/tools/tools.tar.gz, the tools to upload to the running phone, build/diag/diag.tar.gz, the modem diag logger, and, if stock/firmware/ holds a dump, build/stock/boot-root.img, a Magisk-patched stock boot image. Needs Docker."""
+"""Build build/boot/boot.img, the kernel with an initramfs that brings up the USB link for debugging, and build/tools/tools.tar.gz, the tools to upload to the running phone, build/diag/diag.tar.gz, the diag relay diagd, and, if stock/firmware/ holds a dump, build/stock/boot-root.img, a Magisk-patched stock boot image. Needs Docker."""
 import os
 import subprocess
 import sys
