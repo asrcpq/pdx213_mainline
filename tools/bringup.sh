@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs on the phone once the tools are extracted: brings up the modem. Wi-Fi association is done by wifi.sh.
-# The start order is the one that worked before: tqftpserv, rmtfs, ta-service, IPA bind, then the remote processors adsp, cdsp and modem.
+# The start order is the one that worked before: tqftpserv, rmtfs, ta-service, mlog-service, IPA bind, then the remote processors adsp, cdsp and modem.
 # The proprietary firmware is built from the phone's modem partition and the IPA files that bringup.py uploaded to /tmp/ipa.
 fw=/lib/firmware/qcom/sm6350/sony/pdx213
 by=/dev/disk/by-partlabel
@@ -25,6 +25,7 @@ pil-squasher $fw/ipa_fws.mbn /tmp/ipa/lagoon_ipa_fws.mdt || die "cannot squash i
 daemon tqftpserv tqftpserv
 daemon rmtfs rmtfs -r -P -o $by
 daemon ta-service ta-service $by/TA
+daemon mlog-service mlog-service
 
 sleep 2
 # IPA has to be bound before the modem starts, or the modem stalls; it may already be bound.

@@ -111,6 +111,7 @@ shutil.rmtree(ta_dir, ignore_errors=True)
 shutil.copytree(ROOT / "tools/ta-service", ta_dir)
 generate_qmi(qmic, ta_dir, ["qmi_ta227", "qmi_ta228", "qmi_svc229"])
 program("ta-service", ta_dir, ["ta-service.c", "qmi_ta227.c", "qmi_ta228.c", "qmi_svc229.c"], ["-Wall", "-Wextra", "-Werror"])
+program("mlog-service", ROOT / "tools", ["mlog-service.c"], ["-Wall", "-Wextra", "-Werror"])
 run(CC + ["-Wall", "-Wextra", "-Werror", "-o", OUT / "lpfind", ROOT / "tools/lpfind.c"])
 
 files = {}
@@ -129,7 +130,7 @@ for path, sha256 in FIRMWARE.items():
 	member = tarfile.TarInfo("lib/firmware/" + path)
 	member.mode = 0o644
 	files[member.name] = (member, download(FIRMWARE_URL + path, sha256))
-for name in ("rmtfs", "tqftpserv", "ta-service", "lpfind"):
+for name in ("rmtfs", "tqftpserv", "ta-service", "mlog-service", "lpfind"):
 	member = tarfile.TarInfo("usr/bin/" + name)
 	member.mode = 0o755
 	files[member.name] = (member, (OUT / name).read_bytes())
